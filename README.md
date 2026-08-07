@@ -27,6 +27,23 @@ Then open:
 - Swagger UI: <http://localhost:8081/swagger-ui.html>
 - OpenAPI JSON: <http://localhost:8081/api-docs>
 
+## Run with Docker
+
+Build the application image:
+
+```bash
+docker build -t word-jumble .
+```
+
+Run the container:
+
+```bash
+docker run --rm -p 8081:8081 word-jumble
+```
+
+Then open <http://localhost:8081/>. The image builds the application with the
+included Maven Wrapper and runs it as a non-root user on Java 21.
+
 ## Run the console application
 
 ```powershell

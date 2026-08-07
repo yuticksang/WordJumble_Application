@@ -1,0 +1,13 @@
+.git
+.gitignore
+.vscode
+target
+*.log
+*.bak
+Dockerfile*
+README.md
+api-docs.yaml
+word-jumble.postman_collection.json
+DASHMIN-*.txt
+LICENSE
+nb-configuration.xml
