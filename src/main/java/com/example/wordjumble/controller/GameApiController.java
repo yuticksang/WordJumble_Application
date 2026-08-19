@@ -1,6 +1,8 @@
 package com.example.wordjumble.controller;
 
+import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -20,6 +22,7 @@ import com.example.wordjumble.core.JumbleEngine;
 import com.example.wordjumble.model.GameGuessInput;
 import com.example.wordjumble.model.GameGuessModel;
 import com.example.wordjumble.model.GameGuessOutput;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -79,18 +82,33 @@ public class GameApiController {
          * Refer to the method's Javadoc (above) and implement accordingly.
          * Must pass the corresponding unit tests.
          */
-        GameGuessOutput output = new GameGuessOutput();
-        output.setResult("TODO: Not implemented yet");
-    
-        return new ResponseEntity<>(output, HttpStatus.OK);
-        
-        // GameState gameState = this.jumbleEngine.createGameState(6, 3);
 
-        /*
-         * TODO:
-         * a) Store the game state to the repository, with unique game board ID
-         * b) Return the game board/state (GameGuessOutput) to caller
-         */
+        GameState gameState = this.jumbleEngine.createGameState(6, 3);
+        
+        String id = UUID.randomUUID().toString();
+        Date now = new Date();
+
+        GameGuessModel gameModel = new GameGuessModel();
+        gameModel.setId(id);
+        gameModel.setCreatedAt(now);
+        gameModel.setModifiedAt(now);
+        gameModel.setGameState(gameState);
+
+        this.gameBoards.put(id, gameModel);
+        
+        // . Create the response returned to the API caller
+        GameGuessOutput output = new GameGuessOutput();
+        output.setId(id);
+        output.setResult("Created new game.");
+        output.setOriginalWord(gameState.getOriginal());
+        output.setScrambleWord(gameState.getScramble());
+        output.setTotalWords(gameState.getSubWords().size());
+        output.setRemainingWords(gameState.getSubWords().size());
+        output.setGuessedWords(gameState.getGuessedWords());
+
+        LOG.info("Created REST game: {}", gameModel);
+
+        return new ResponseEntity<>(output, HttpStatus.OK);
 
        
     }
@@ -216,14 +234,74 @@ public class GameApiController {
          */
         GameGuessOutput output = new GameGuessOutput();
 
-        /*
-         * TODO:
-         * a) Validate the input (GameGuessInput)
-         * b) Check records exists in repository (search by input `id`)
-         * c) From the input guessing `word`, implement the game logic
-         * d) Update the game board (and game state) in repository
-         * e) Return the updated game board/state (GameGuessOutput) to caller
-         */
+        if (input == null || input.getId() == null) {
+                output.setResult("Invalid Game ID.");
+                return new ResponseEntity<>(output, HttpStatus.NOT_FOUND);
+        }
+
+        String id;
+
+        try {
+                // Validate and normalize the UUID
+                id = UUID.fromString(input.getId()).toString();
+        } catch (IllegalArgumentException exception) {
+                output.setResult("Invalid Game ID.");
+                return new ResponseEntity<>(output, HttpStatus.NOT_FOUND);
+        }
+
+        GameGuessModel model = this.gameBoards.get(id);
+
+        if (model == null || model.getGameState() == null) {
+                output.setResult("Game board/state not found.");
+        return new ResponseEntity<>(output, HttpStatus.NOT_FOUND);
+        }
+
+        GameState gameState = model.getGameState();
+        String guessedWord = input.getWord();
+
+        output.setGuessWord(guessedWord);
+
+        String normalizeWord;
+
+        if (guessedWord != null){
+                normalizeWord = guessedWord.trim().toLowerCase();
+        } else {
+                normalizeWord = "";
+        }
+
+
+        if (normalizeWord.isEmpty() || normalizeWord == null || !gameState.getSubWords().containsKey(normalizeWord)){
+                output.setResult("Guessed incorrectly.");
+
+        }else if (Boolean.TRUE.equals(gameState.getSubWords().get(normalizeWord))) {
+                output.setResult("Guessed already.");
+        } else {
+                gameState.updateGuessWord(normalizeWord);
+
+                if(gameState.getGuessedWords().size() == gameState.getSubWords().size()){
+                        output.setResult("All words guessed.");
+                } else {
+                        output.setResult("Guessed correctly.");
+                }
+        }
+
+        model.setModifiedAt(new Date());
+
+        int totalWords = gameState.getSubWords().size();
+        int remainingWords = gameState.getSubWords().size() - gameState.getGuessedWords().size();
+
+        output.setId(model.getId());
+        output.setOriginalWord(normalizeWord);
+        output.setScrambleWord(gameState.getScramble());
+        output.setGuessedWords(gameState.getGuessedWords());
+        output.setTotalWords(totalWords);
+        output.setRemainingWords(remainingWords);
+
+         LOG.info(
+            "Processed REST game guess: game={}, input={}, result={}",
+            model,
+            input,
+            output.getResult());
 
         return new ResponseEntity<>(output, HttpStatus.OK);
     }
